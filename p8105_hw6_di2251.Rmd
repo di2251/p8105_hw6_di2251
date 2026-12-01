@@ -6,7 +6,10 @@ output: github_document
 ---
 
 ```{r setup, echo=FALSE, message=FALSE}
+library(p8105.datasets)
+data("weather_df")
 
+library(tidyverse)
 ```
 
 ### Problem 1
@@ -15,6 +18,12 @@ output: github_document
 
 ### Problem 2
 
+```{r clean_df}
+weather_df = 
+  weather_df |>
+  filter(name == "CentralPark_NY") |>
+  select(name, prcp, tmax, tmin)
+```
 
 
 ### Problem 3
