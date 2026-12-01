@@ -1,0 +1,20 @@
+---
+title: "p8105_hw6_di2251"
+author: "di2251"
+date: "2026-12-01"
+output: github_document
+---
+
+```{r setup, echo=FALSE, message=FALSE}
+
+```
+
+### Problem 1
+
+
+
+### Problem 2
+
+
+
+### Problem 3
