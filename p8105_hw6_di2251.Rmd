@@ -225,3 +225,5 @@ cv_df |>
   summarize(across(everything(), mean)) |>
   knitr::kable(digits = 1)
 ```
+
+My model (bw) had the lowest average prediction error (274.2 g). The interaction model was next (288.6 g, about 14 g higher), and the main-effects model was by far the worst (332.2 g, about 58 g higher than mine and approximately 44 g higher than the interaction model.)
