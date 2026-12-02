@@ -4,10 +4,11 @@ author: "di2251"
 date: "2026-12-01"
 output: github_document
 ---
-Setup:
 ```{r setup, echo=FALSE, message=FALSE}
 library(tidyverse)
 library(modelr)
+library(readr)
+library(mgcv)
 ```
 
 ### Problem 1
@@ -15,7 +16,6 @@ library(modelr)
 
 
 ### Problem 2
-
 Load data and set seed:
 ```{r load_data}
 library(p8105.datasets)
@@ -116,5 +116,113 @@ boot_strap |>
   knitr::kable(digits = 3)
 ```
 
-
 ### Problem 3
+Load and clean data:
+```{r birthweight_df, message=FALSE}
+birthweight_df <- read_csv("data/birthweight.csv") 
+
+set.seed(1)
+
+birthweight = 
+  birthweight_df |>
+  mutate(
+    babysex = factor(babysex, 
+                     levels = c(1, 2), 
+                     labels = c("male", "female")),
+    
+    frace = factor(frace, 
+                   levels = c(1, 2, 3, 4, 8, 9), 
+                   labels = c("white", "black", "asian", "puerto_rican", "other", "unknown")),
+    
+    mrace = factor(mrace, 
+                   levels = c(1, 2, 3, 4, 8), 
+                   labels = c("white", "black", "asian", "puerto_rican", "other")),
+    
+    malform = factor(malform, 
+                     levels = c(0, 1), 
+                     labels = c("absent", "present"))
+  )
+```
+
+Check for missing data and for variables with no variation:
+```{r checks}
+birthweight |>
+  summarize(across(everything(), \(x) sum(is.na(x)))) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "n_missing") |>
+  filter(n_missing > 0)
+
+birthweight |> count(pnumlbw)
+birthweight |> count(pnumsga)
+
+summary(birthweight)
+```
+
+When constructing my model, I excluded `pnumlbw` and `pnumsga` as they are constant, and `parity` and `malform` because they are almost entirely one value, with too few nonzero or present vases to estimate reliably. Additionally, I excluded `ppwt`, `ppbmi`, and `wtgain` because they are nearly redundant with `delwt`, and `frace`. 
+```{r model}
+birthwweight = 
+  birthweight |>
+  droplevels()
+
+bw_model = lm(bwt ~ babysex + bhead + blength + gaweeks + delwt + mrace + smoken, data = birthweight)
+
+bw_model |> 
+  broom::glance() |> 
+  knitr::kable(digits = 3)
+
+bw_model |> 
+  broom::tidy() |> 
+  knitr::kable(digits = 3)
+```
+
+```{r resid_plot}
+birthweight |>
+  add_predictions(bw_model) |>
+  add_residuals(bw_model) |>
+  ggplot(aes(x = pred, y = resid)) +
+  geom_point(alpha = .4) + 
+  geom_hline(yintercept = 0, color = "hotpink") + 
+  labs(title = "Residuals vs. fitted values", x = "Fitted birthweight (g)", y = "Residual (g)")
+```
+
+Cross-validated comparison:
+```{r cv, warning=FALSE}
+cv_df = 
+  crossv_mc(birthweight, 100) |>
+  mutate(
+    train = map(train, as_tibble),
+    test = map(test, as_tibble)
+  )
+
+cv_df = 
+  cv_df |>
+  mutate(
+    bw_mod = map(train, \(df) lm(
+      bwt ~ babysex + bhead + blength + gaweeks + delwt + mrace + smoken, data = df
+    )),
+    main_mod = map(train, \(df) lm(bwt ~ blength + gaweeks, data = df)),
+    int_mod = map(train, \(df) lm(bwt ~ bhead * blength * babysex, data = df))
+  ) |>
+  mutate(
+    rmse_bw = map2_dbl(bw_mod, test, \(mod, df) rmse(model = mod, data = df)), 
+    rmse_main = map2_dbl(main_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_int = map2_dbl(int_mod, test, \(mod, df) rmse(model = mod, data = df))
+  )
+```
+
+```{r cv_plot}
+cv_df |>
+  select(starts_with("rmse")) |>
+  pivot_longer(
+    everything(),
+    names_to = "model",
+    values_to = "rmse",
+    names_prefix = "rmse_" 
+  ) |>
+  mutate(model = fct_inorder(model)) |>
+  ggplot(aes(x = model, y = rmse)) + geom_violin()
+
+cv_df |>
+  select(starts_with("rmse")) |>
+  summarize(across(everything(), mean)) |>
+  knitr::kable(digits = 1)
+```
