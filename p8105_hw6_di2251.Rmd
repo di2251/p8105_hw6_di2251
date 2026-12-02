@@ -4,12 +4,10 @@ author: "di2251"
 date: "2026-12-01"
 output: github_document
 ---
-
+Setup:
 ```{r setup, echo=FALSE, message=FALSE}
-library(p8105.datasets)
-data("weather_df")
-
 library(tidyverse)
+library(modelr)
 ```
 
 ### Problem 1
@@ -18,11 +16,104 @@ library(tidyverse)
 
 ### Problem 2
 
+Load data and set seed:
+```{r load_data}
+library(p8105.datasets)
+data("weather_df")
+
+set.seed(1)
+```
+
+Clean data:
 ```{r clean_df}
 weather_df = 
   weather_df |>
   filter(name == "CentralPark_NY") |>
   select(name, prcp, tmax, tmin)
+```
+
+Fit the model to the original data:
+```{r linear_model}
+fit = lm(tmax ~ tmin + prcp, data = weather_df)
+
+fit |> 
+  broom::glance() |> 
+  knitr::kable(digits = 3)
+  
+fit |> 
+  broom::tidy() |> 
+  knitr::kable(digits = 3)
+```
+
+Create function that refits the model on any data frame and returns both quantities:
+```{r sample_fn}
+sample_estimate = function(df) {
+  
+  fit = lm(tmax ~ tmin + prcp, data = df)
+  
+  r_sq = fit |>
+    broom::glance() |> 
+    pull(r.squared)
+  
+  tidy_df = fit |>
+    broom::tidy()
+
+  beta_1 = tidy_df |> filter(term == "tmin") |> pull(estimate)
+  beta_2 = tidy_df |> filter(term == "prcp") |> pull(estimate)
+  
+  tibble(r_sq = r_sq, beta_1 = beta_1, beta_2 = beta_2, ratio = beta_1 / beta_2)
+}
+```
+
+Code quality check:
+```{r check_fn}
+sample_estimate(weather_df)
+```
+
+Draw 5000 bootstrap samples and compute estimates for each:
+```{r bootstrap}
+boot_strap = 
+  weather_df |>
+  bootstrap(n = 5000) |>
+  mutate(estimates = map(strap, \(df) sample_estimate(as_tibble(df)))) |>
+  select(.id, estimates) |>
+  unnest(estimates)
+
+boot_strap
+```
+
+Check estimate variations to make sure standard deviations are nonzero:
+```{r check_boot}
+boot_strap |> summarize(sq_r_sq = sd(r_sq), sd_ratio = sd(ratio))
+```
+
+
+Plot the distributions:
+```{r plots}
+boot_strap |>
+  ggplot(aes(x = r_sq)) +
+  geom_density(fill = "steelblue", alpha = .5) + 
+  labs(title = "Bootstrap distribution of r-squared", x = "r-squared", y = "Density")
+
+boot_strap |>
+  ggplot(aes(x = ratio)) + 
+  geom_density(fill = "orchid", alpha = .5) + 
+  labs(title = "Bootstrap distribution of beta ratio", x = "beta ratio", y = "Density")
+```
+
+95% CIs from the 2.5% and 97.5% quantiles:
+```{r confidence_interval}
+boot_strap |>
+  summarize(
+    r_sq_mean   = mean(r_sq),
+    r_sq_lower  = quantile(r_sq, 0.025), 
+    r_sq_upper  = quantile(r_sq, 0.975), 
+    
+    ratio_mean  = mean(ratio),
+    ratio_lower = quantile(ratio, 0.025),
+    ratio_upper = quantile(ratio, 0.975)
+  ) |>
+  knitr::kable(digits = 3)
 ```
 
 
