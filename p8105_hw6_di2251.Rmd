@@ -11,10 +11,6 @@ library(readr)
 library(mgcv)
 ```
 
-### Problem 1
-
-
-
 ### Problem 2
 Load data and set seed:
 ```{r load_data}
@@ -87,14 +83,15 @@ Check estimate variations to make sure standard deviations are nonzero:
 boot_strap |> summarize(sq_r_sq = sd(r_sq), sd_ratio = sd(ratio))
 ```
 
-
 Plot the distributions:
-```{r plots}
+```{r plots_r_squared}
 boot_strap |>
   ggplot(aes(x = r_sq)) +
   geom_density(fill = "steelblue", alpha = .5) + 
   labs(title = "Bootstrap distribution of r-squared", x = "r-squared", y = "Density")
+```
 
+```{r plots_beta_ratio}
 boot_strap |>
   ggplot(aes(x = ratio)) + 
   geom_density(fill = "orchid", alpha = .5) + 
@@ -115,6 +112,8 @@ boot_strap |>
   ) |>
   knitr::kable(digits = 3)
 ```
+
+The bootstrap distribution of r-squared is unimodal and approximately symmetric with a slight lef skew, centered near 0.91. The 95% bootstrap CI is (0.894, 0.928), indicating the model's fit is stable across resamples. In contrast, the distribution of the beta ratio is extremely heavy-tailed, with some values in the millions in magnitude. This occurs because the precipitation coefficient is close to zero in some resamples, making the ratio unstable and able to change sign. The 95% bootstrap CI of (-5616, 4587) is very wide and includes 0, so the ratio is estimated imprecisely, and the mean is dominated by a few extreme values.
 
 ### Problem 3
 Load and clean data:
